@@ -57,6 +57,10 @@ protected:
     NOTIFYICONDATA m_ntIcon;    //通知区域图标
     CTaskBarDlg* m_tBarDlg{};     //任务栏窗口的指针
 
+    bool m_is_in_taskbar_timer{ false };      // 防止 AdjustWindowPos 期间重入销毁 m_tBarDlg
+    bool m_pending_taskbar_created{ false };  // 期间收到 TaskbarCreated 时延后处理
+    bool m_pending_reopen_taskbar{ false };   // 期间收到 WM_REOPEN_TASKBAR_WND 时延后处理
+
     vector<NetWorkConection> m_connections; //保存获取到的要显示到“选择网卡”菜单项中的所有网络连接
     MIB_IFTABLE* m_pIfTable;
     DWORD m_dwSize{};	//m_pIfTable的大小
