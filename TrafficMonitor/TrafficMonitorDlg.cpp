@@ -1,4 +1,4 @@
-﻿
+
 // TrafficMonitorDlg.cpp : 实现文件
 //
 
@@ -1995,14 +1995,15 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
                 //延迟一段时间后重启任务栏窗口
                 KillTimer(RESTART_TASKBAR_TIMER);
                 SetTimer(RESTART_TASKBAR_TIMER, 500, [](HWND, UINT, UINT_PTR, DWORD) {
-                    theApp.m_pMainWnd->SendMessage(WM_REOPEN_TASKBAR_WND);
+                    theApp.m_pMainWnd->PostMessage(WM_REOPEN_TASKBAR_WND);
                     ::KillTimer(theApp.m_pMainWnd->GetSafeHwnd(), RESTART_TASKBAR_TIMER);
                 });
             }
         }
 
-        if (IsTaskbarWndValid())
+        if (IsTaskbarWndValid() && !m_is_in_taskbar_timer)
         {
+            m_is_in_taskbar_timer = true;
             //启动时就隐藏主窗体的情况下，无法收到dpichange消息，故需要手动检查
             //每次100ms*10执行一次屏幕DPI检查，并且尽可能少的检查操作系统版本
             if (m_taskbar_timer_cnt % 10 == 0 && theApp.m_win_version.IsWindows8Point1OrLater())
@@ -2020,7 +2021,21 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
             }
 
             m_tBarDlg->AdjustWindowPos();
-            m_tBarDlg->Invalidate(FALSE);
+            if (IsTaskbarWndValid())
+                m_tBarDlg->Invalidate(FALSE);
+            m_is_in_taskbar_timer = false;
+
+            if (m_pending_taskbar_created)
+            {
+                m_pending_taskbar_created = false;
+                m_pending_reopen_taskbar = false;
+                PostMessage(m_WM_TASKBARCREATED);
+            }
+            else if (m_pending_reopen_taskbar)
+            {
+                m_pending_reopen_taskbar = false;
+                PostMessage(WM_REOPEN_TASKBAR_WND);
+            }
         }
     }
 
@@ -2592,6 +2607,12 @@ void CTrafficMonitorDlg::OnAppAbout()
 //当资源管理器重启时会触发此消息
 LRESULT CTrafficMonitorDlg::OnTaskBarCreated(WPARAM wParam, LPARAM lParam)
 {
+    if (m_is_in_taskbar_timer)
+    {
+        m_pending_taskbar_created = true;
+        return 0;
+    }
+
     if (m_tBarDlg != nullptr)
     {
         CloseTaskBarWnd();
@@ -2929,6 +2950,12 @@ void CTrafficMonitorDlg::OnPluginManage()
 
 LRESULT CTrafficMonitorDlg::OnReopenTaksbarWnd(WPARAM wParam, LPARAM lParam)
 {
+    if (m_is_in_taskbar_timer)
+    {
+        m_pending_reopen_taskbar = true;
+        return 0;
+    }
+
     CloseTaskBarWnd();
     OpenTaskBarWnd();
     return 0;
